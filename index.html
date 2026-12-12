@@ -27,7 +27,7 @@
   --end: #1d4e89; --end-bg: #e8eef7;
   --row-now: #fff7d6;
   --chart-ink: #1b1f24; --chart-muted: #4a515a; --chart-grid: #d7dce2; --chart-frame: #9aa3ad;
-  --c-rate: #1b1f24; --c-Y: #1e8a3c; --c-Ye: #1f4fd6; --c-pi: #d0312d;
+  --c-rate: #0000ff; --c-Y: #0000ff; --c-Ye: #ff0000; --c-pi: #0000ff;   /* as in the paper's IRF figure: xcolor blue, and red for Ye */
   --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-body: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -39,7 +39,7 @@
   --ok: #6fd391; --ok-bg: #16301f; --warn: #f0c060; --warn-bg: #33280f; --err: #ff8f84; --err-bg: #3a1714;
   --zlb: #c4a8ef; --zlb-bg: #2a2038; --end: #9cc0ef; --end-bg: #1a2a40; --row-now: #3a3415;
   --chart-ink: #e6ebf0; --chart-muted: #aab4bf; --chart-grid: #333e4a; --chart-frame: #5a6672;
-  --c-rate: #e6ebf0; --c-Y: #5ccf7f; --c-Ye: #7ea6ff; --c-pi: #ff7b72;
+  --c-rate: #8ea6ff; --c-Y: #8ea6ff; --c-Ye: #ff7a7a; --c-pi: #8ea6ff;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #11161c; --surface: #1a2129; --ink: #e6ebf0; --muted: #a3adb8; --line: #2f3944;
@@ -47,7 +47,7 @@
   --ok: #6fd391; --ok-bg: #16301f; --warn: #f0c060; --warn-bg: #33280f; --err: #ff8f84; --err-bg: #3a1714;
   --zlb: #c4a8ef; --zlb-bg: #2a2038; --end: #9cc0ef; --end-bg: #1a2a40; --row-now: #3a3415;
   --chart-ink: #e6ebf0; --chart-muted: #aab4bf; --chart-grid: #333e4a; --chart-frame: #5a6672;
-  --c-rate: #e6ebf0; --c-Y: #5ccf7f; --c-Ye: #7ea6ff; --c-pi: #ff7b72;
+  --c-rate: #8ea6ff; --c-Y: #8ea6ff; --c-Ye: #ff7a7a; --c-pi: #8ea6ff;
   color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -542,8 +542,10 @@ const FIG = (() => {
     for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9 * step; v += step) ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
     return { ticks, step };
   }
+  // As many decimals as the step needs (2.5 -> 1, 0.25 -> 2, 5 -> 0), so 12.5 is never shown as 13
   const fmtTick = (v, step) => {
-    const d = Math.max(0, Math.min(3, -Math.floor(Math.log10(step) + 1e-9)));
+    let d = 0;
+    while (d < 4 && Math.abs(Math.round(step * 10 ** d) - step * 10 ** d) > 1e-6 * 10 ** d) d++;
     return v.toFixed(d).replace(/^-(0(\.0+)?)$/, "$1");
   };
 
@@ -570,9 +572,11 @@ const FIG = (() => {
     for (let t = -2; t <= 7; t++) L.push({ type: "line", pts: [[X(t), y0], [X(t), y1]], role: "grid", width: 0.6, dash: [3, 3] });
     L.push({ type: "rect", x: x0, y: y0, w: x1 - x0, h: y1 - y0, role: "frame", width: 0.8 });
     L.push({ type: "line", pts: [[X(0), y0], [X(0), y1]], role: "ink", width: 1.2 });
-    // series
-    const DOT = { width: 1.6, dash: [1.6, 2.6] };
+    // series. Dash patterns as in the paper's IRF figure: TikZ "densely dashed" (3 on, 2 off) for all
+    // series except Ye, which is "loosely dashed" (3 on, 6 off); scaled by 1.25 for the thicker lines used here.
+    const DASH = { dense: [3.75, 2.5], loose: [3.75, 7.5] };
     for (const s of series) {
+      const DOT = { width: 1.6, dash: s.role === "Ye" ? DASH.loose : DASH.dense };
       const pre = [-2, -1].filter(t => s.v.get(t) != null).map(t => [X(t), Y(s.v.get(t))]);
       if (pre.length > 1) L.push({ type: "line", pts: pre, role: s.role, ...DOT });
       const vm1 = s.v.get(-1), v0 = s.v.get(0);
@@ -671,7 +675,8 @@ const FIG = (() => {
   }
 
   // Figure for download: the three panels side by side, light colours.
-  const PRINT = { ink: "#1b1f24", muted: "#4a515a", grid: "#c9ced4", frame: "#8a929b", rate: "#1b1f24", Y: "#1e8a3c", Ye: "#1f4fd6", pi: "#d0312d" };
+  // Downloaded figures use the paper's exact colours (xcolor blue and red)
+  const PRINT = { ink: "#1b1f24", muted: "#4a515a", grid: "#c9ced4", frame: "#8a929b", rate: "#0000ff", Y: "#0000ff", Ye: "#ff0000", pi: "#0000ff" };
   function exportFigure(rows) {
     const L = [...buildPanel("rate", rows, 0), ...buildPanel("output", rows, PW), ...buildPanel("infl", rows, 2 * PW)];
     return { L, W: 3 * PW, H: PH };
